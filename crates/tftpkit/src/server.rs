@@ -63,6 +63,9 @@ pub enum ServerEvent {
         from: SocketAddr,
         /// Why.
         error: DecodeError,
+        /// The datagram began with the ERROR opcode (see [`crate::packet::is_error_datagram`]);
+        /// it is then never answered.
+        was_error: bool,
     },
     /// Result of [`ServerAction::Open`].
     FileOpened {
@@ -230,6 +233,11 @@ impl ServerSession {
                 self.request = Some(req);
                 self.state = State::Opening;
             }
+            // an ERROR is never answered with an ERROR
+            Packet::Error { .. } => self.end(
+                acts,
+                Outcome::Refused("error packet instead of a request".into()),
+            ),
             _ => self.refuse(
                 acts,
                 ErrorCode::IllegalOperation,
@@ -251,18 +259,26 @@ impl ServerSession {
                     self.on_packet(packet, &mut acts);
                 } else {
                     // RFC 1350 section 4: answer a wrong TID with an error "while not
-                    // disturbing the transfer".
-                    acts.push(ServerAction::Send {
-                        to: from,
-                        packet: Packet::error(ErrorCode::UnknownTid, "unknown transfer ID"),
-                    });
+                    // disturbing the transfer", but never answer an ERROR with an ERROR.
+                    if !matches!(packet, Packet::Error { .. }) {
+                        acts.push(ServerAction::Send {
+                            to: from,
+                            packet: Packet::error(ErrorCode::UnknownTid, "unknown transfer ID"),
+                        });
+                    }
                 }
             }
-            ServerEvent::Malformed { from, error } => {
-                acts.push(ServerAction::Send {
-                    to: from,
-                    packet: error.to_error_packet(),
-                });
+            ServerEvent::Malformed {
+                from,
+                error,
+                was_error,
+            } => {
+                if !was_error {
+                    acts.push(ServerAction::Send {
+                        to: from,
+                        packet: error.to_error_packet(),
+                    });
+                }
                 if from == self.peer {
                     self.end(&mut acts, Outcome::Failed(error.to_string()));
                 }

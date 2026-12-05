@@ -257,11 +257,22 @@ impl std::error::Error for DecodeError {}
 
 impl DecodeError {
     /// The ERROR packet a server should answer a malformed datagram with
-    /// (RFC 1350 Appendix I code 4, "Illegal TFTP operation").
+    /// (RFC 1350 Appendix I code 4, "Illegal TFTP operation"). The message is fixed and short
+    /// (a 15 octet packet) so that the reply to a datagram of two octets or more is at most
+    /// eight times its size (`tftp.hostile.amplify`). Never send it for a datagram that was
+    /// itself an ERROR: see [`is_error_datagram`].
     #[must_use]
     pub fn to_error_packet(&self) -> Packet {
-        Packet::error(ErrorCode::IllegalOperation, self.to_string())
+        Packet::error(ErrorCode::IllegalOperation, "bad packet")
     }
+}
+
+/// True if `datagram` starts with the ERROR opcode, even if the rest does not decode. A session
+/// never answers an ERROR with an ERROR, so a caller that reports a failed decode as a
+/// `Malformed` event passes this as `was_error`.
+#[must_use]
+pub fn is_error_datagram(datagram: &[u8]) -> bool {
+    datagram.len() >= 2 && u16::from_be_bytes([datagram[0], datagram[1]]) == OP_ERROR
 }
 
 /// Why a packet could not be encoded.

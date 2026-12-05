@@ -73,6 +73,8 @@ One change in pxekit, so there is never a second copy (`mig.remove`):
 6. A path dependency on a sibling repository breaks any CI that checks out only pxekit: say so in the commit message
    and record D4's answer in `docs/plan.md`.
 
+**API change since the copy:** `ServerEvent::Malformed` and `ClientEvent::Malformed` gained a `was_error: bool` field (`tftp.hostile.amplify`). When `pxeserve` switches in step 4 it must pass `tftpkit::packet::is_error_datagram(&datagram)` where it builds those events; the pxekit simulated transport has the same call site. `DecodeError::to_error_packet` now has a fixed message, not the error text.
+
 ## What stays in pxekit (the list is in `PLAN.md`)
 
 `pxeserve` sockets and clock, `srv.*` rows, `hv.*` and `tftp.firmware-quirks`, `boot.hostile.*` shared rows (each gains a

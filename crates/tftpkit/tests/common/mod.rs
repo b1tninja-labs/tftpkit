@@ -277,7 +277,11 @@ pub fn run(sc: &Scenario) -> SimResult {
                             server = Some(s);
                             server_apply!(acts);
                         }
-                        Err(e) => net_send!(listen_a, d.from, e.to_error_packet()),
+                        Err(e) => {
+                            if !tftpkit::packet::is_error_datagram(&d.bytes) {
+                                net_send!(listen_a, d.from, e.to_error_packet());
+                            }
+                        }
                     }
                 } else if d.to == sess_a {
                     if let Some(s) = server.as_mut() {
@@ -289,6 +293,7 @@ pub fn run(sc: &Scenario) -> SimResult {
                             Err(error) => ServerEvent::Malformed {
                                 from: d.from,
                                 error,
+                                was_error: tftpkit::packet::is_error_datagram(&d.bytes),
                             },
                         };
                         let acts = s.handle(ev);
@@ -303,6 +308,7 @@ pub fn run(sc: &Scenario) -> SimResult {
                         Err(error) => ClientEvent::Malformed {
                             from: d.from,
                             error,
+                            was_error: tftpkit::packet::is_error_datagram(&d.bytes),
                         },
                     };
                     let acts = client.handle(ev);

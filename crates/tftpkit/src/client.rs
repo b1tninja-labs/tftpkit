@@ -36,6 +36,9 @@ pub enum ClientEvent {
         from: SocketAddr,
         /// Why.
         error: DecodeError,
+        /// The datagram began with the ERROR opcode (see [`crate::packet::is_error_datagram`]);
+        /// it is then never answered.
+        was_error: bool,
     },
     /// The timer fired.
     Timeout,
@@ -203,9 +206,18 @@ impl ClientSession {
         }
         match event {
             ClientEvent::Packet { from, packet } => self.on_packet(from, packet, &mut acts),
-            ClientEvent::Malformed { from, error } => {
+            ClientEvent::Malformed {
+                from,
+                error,
+                was_error,
+            } => {
                 if Some(from) == self.peer {
-                    self.abort(&mut acts, ErrorCode::IllegalOperation, &error.to_string());
+                    if was_error {
+                        // never answer an ERROR with an ERROR
+                        self.end(&mut acts, Outcome::Failed(error.to_string()));
+                    } else {
+                        self.abort(&mut acts, ErrorCode::IllegalOperation, &error.to_string());
+                    }
                 }
             }
             ClientEvent::Timeout => self.on_timeout(&mut acts),
@@ -258,10 +270,12 @@ impl ClientSession {
                 }
             }
             Some(p) if p != from => {
-                acts.push(ClientAction::Send {
-                    to: from,
-                    packet: Packet::error(ErrorCode::UnknownTid, "unknown transfer ID"),
-                });
+                if !matches!(packet, Packet::Error { .. }) {
+                    acts.push(ClientAction::Send {
+                        to: from,
+                        packet: Packet::error(ErrorCode::UnknownTid, "unknown transfer ID"),
+                    });
+                }
                 return;
             }
             Some(_) => {}

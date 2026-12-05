@@ -370,6 +370,7 @@ fn malformed_datagrams_get_at_most_one_packet() {
             let acts = s.handle(ServerEvent::Malformed {
                 from,
                 error: e.clone(),
+                was_error: false,
             });
             assert_eq!(sends(&acts).len(), 1, "{from} {e:?} -> {acts:?}");
             assert_eq!(opens(&acts), 0);
@@ -392,7 +393,7 @@ fn malformed_datagrams_get_at_most_one_packet() {
 /// FAILS today: a stranger's ERROR is answered with ERROR 5 (`server.rs` `handle`, wrong-TID
 /// branch does not look at the packet type).
 #[test]
-#[ignore = "tftp.hostile.amplify: ServerSession answers a stranger's ERROR with ERROR 5; ERROR must never be answered"]
+
 fn server_never_answers_an_error_with_an_error() {
     let peer = addr(PEER);
     let stranger = addr("10.0.0.9:1");
@@ -423,7 +424,7 @@ fn server_never_answers_an_error_with_an_error() {
 /// `tftp.hostile.amplify`: the client never answers an ERROR with an ERROR.
 /// FAILS today: a stranger's ERROR after the lock gets ERROR 5 (`client.rs` `on_packet`).
 #[test]
-#[ignore = "tftp.hostile.amplify: ClientSession answers a stranger's ERROR with ERROR 5; ERROR must never be answered"]
+
 fn client_never_answers_an_error_with_an_error() {
     let server = addr("10.0.0.1:69");
     let tid = addr("10.0.0.1:2000");
@@ -450,7 +451,7 @@ fn client_never_answers_an_error_with_an_error() {
 /// `DecodeError`, so a truncated ERROR from the peer is answered with ERROR 4.
 /// FAILS today.
 #[test]
-#[ignore = "tftp.hostile.amplify: a truncated ERROR packet decodes to Malformed and is answered with ERROR 4 (the event does not say it was an ERROR)"]
+
 fn malformed_error_packet_is_not_answered() {
     let peer = addr(PEER);
     // opcode 5 with the error code cut short
@@ -461,6 +462,7 @@ fn malformed_error_packet_is_not_answered() {
     let acts = s.handle(ServerEvent::Malformed {
         from: peer,
         error: err,
+        was_error: tftpkit::packet::is_error_datagram(wire),
     });
     assert!(sends(&acts).is_empty(), "{acts:?}");
 }
@@ -470,7 +472,7 @@ fn malformed_error_packet_is_not_answered() {
 /// FAILS today: `to_error_packet` carries a 16-octet message, so 2-octet garbage earns a 21
 /// octet ERROR (10.5x).
 #[test]
-#[ignore = "tftp.hostile.amplify: 2-octet malformed datagram is answered with a 21-octet ERROR (10.5x, over the chosen factor 8)"]
+
 fn malformed_reply_is_at_most_8x_the_datagram() {
     for wire in [
         &b"\x00\x09"[..],

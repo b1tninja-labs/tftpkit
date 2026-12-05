@@ -445,6 +445,7 @@ fn cancel_and_malformed() {
     let out = r.ev(ServerEvent::Malformed {
         from: r.peer,
         error: tftpkit::DecodeError::Truncated,
+        was_error: false,
     });
     assert!(matches!(
         &out[0],
