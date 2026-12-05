@@ -73,7 +73,9 @@ pub enum ServerEvent {
     ReadDone(Vec<u8>),
     /// Open or read failed.
     FileFailed(FileError),
-    /// The timer set by [`ServerAction::SetTimer`] fired. Stale firings are harmless.
+    /// The timer set by [`ServerAction::SetTimer`] fired. The session cannot tell a stale firing
+    /// from a due one, so the caller must cancel the previous timer on every `SetTimer`: a
+    /// stray `Timeout` resends the window and spends a retry.
     Timeout,
     /// Stop now.
     Cancel,
