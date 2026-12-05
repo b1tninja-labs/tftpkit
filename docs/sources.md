@@ -21,11 +21,11 @@ statement. Status, successor and errata: `docs/rfc-map.md`.
 
 | Source | Used for | State |
 |---|---|---|
-| RFC 1350, 2347, 2348, 2349, 7440 | every `tftp.*` protocol row | In primarysource, current; parts read are listed in `docs/rfc-map.md` (2348 and 2349 read through their option text; 2347 through its examples) |
+| RFC 1350, 2347, 2348, 2349, 7440 | every `tftp.*` protocol row | In primarysource, current; parts read are listed in `docs/rfc-map.md` (2347, 2348 and 2349 read in full on 2026-12-05) |
 | RFC 1123 4.2.3.1 | `tftp.sorcerer` | In primarysource, read |
 | RFC 3617 5 | `PLAN.md` security stance, `tftp.limits.memory` | In primarysource, read; Informational |
 | RFC 2090 (multicast option) | none | In primarysource, **Experimental**; not built |
-| RFC 8085 | none yet | In primarysource, current; **not read** |
+| RFC 8085 | none yet | In primarysource, current (obsoletes RFC 5405); only the heading of section 3.1 was read, not its body |
 
 ## Code and documents in sibling repositories
 
@@ -41,7 +41,8 @@ statement. Status, successor and errata: `docs/rfc-map.md`.
   `hv.fixtures` and `tftp.firmware-quirks` hold that need, and owner decision D7 there (captures) is what unblocks it.
 - **The IANA TFTP option registry.** Not looked up (`docs/rfc-map.md`, last section).
 - **Other TFTP implementations** (tftp-hpa, dnsmasq, atftp, Windows TFTP): not read, no interoperability claim.
-- **RFC 8085 section 3.1**: the obsolete RFC 5405 reference in RFC 7440 6 is not resolved to the replacement section.
+- **RFC 8085 section 3.1**: the obsolete RFC 5405 reference in RFC 7440 6 resolves by heading only (both are "Congestion
+  Control Guidelines"); the bodies were not compared.
 - **Rust references** (the edition guide, the clippy lint list): the scaffold's `docs/msrv.md` carries those decisions;
   nothing here depends on them.
 
