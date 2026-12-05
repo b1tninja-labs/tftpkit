@@ -412,3 +412,42 @@ fn simulated_loss_and_duplication_are_exercised() {
         calm_r.client_sent.len()
     );
 }
+
+/// The simulated network really reorders: with no loss and no duplication, a window of eight
+/// blocks sent in one instant and jittered latency must make the client see a gap and re-ACK
+/// the last in-order block (a repeated ACK number). With no jitter the same transfer never
+/// repeats an ACK, so the repeat is caused by reordering and by nothing else.
+#[test]
+fn simulated_reordering_is_exercised() {
+    let repeated_acks = |jitter_ms: u64, seed: u64| -> usize {
+        let mut sc = Scenario::new(seed, 64 * 400);
+        sc.client.blksize = Some(64);
+        sc.client.windowsize = Some(8);
+        sc.jitter_ms = jitter_ms;
+        // far above any latency, so no timeout can stand in for reordering
+        sc.client.timeout = std::time::Duration::from_secs(60);
+        sc.server.default_timeout = std::time::Duration::from_secs(60);
+        let r = run(&sc);
+        check_ok(&sc, &r);
+        let mut acks: Vec<u16> = r
+            .client_sent
+            .iter()
+            .filter_map(|(_, p)| match p {
+                Packet::Ack { block } => Some(*block),
+                _ => None,
+            })
+            .collect();
+        let total = acks.len();
+        acks.dedup();
+        total - acks.len()
+    };
+    for seed in 0..4u64 {
+        assert_eq!(
+            repeated_acks(0, seed),
+            0,
+            "seed {seed}: no jitter, no repeats"
+        );
+    }
+    let with_jitter: usize = (0..4u64).map(|seed| repeated_acks(30, seed)).sum();
+    assert!(with_jitter > 0, "jitter produced no reordering");
+}
