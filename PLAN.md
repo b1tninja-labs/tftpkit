@@ -110,6 +110,15 @@ name goes through the sandbox before any file is opened (`tftp.sandbox.lexical`)
 `pxekit-tftp` already records and that moves with it: a swap between the sandbox check and `open` (the served root must
 not be writable by untrusted users), and symlink tests that skip themselves on Windows without privilege.
 
+## Dependencies: first-party only
+
+Owner direction (2026-12-05): libraries are first-party. The core keeps zero dependencies (`tftp.noio`). If a need
+appears (a URI parser, packet-capture fixtures, a socket driver in a caller), the answer is a workspace sibling project
+(for example the ones other sessions are building) or code written here, never a third-party crate by default. A
+third-party dev-dependency or a proposal for one is an owner decision, stated in the commit message as `AGENTS.md`
+requires. Consequence for D4 in `ROADMAP.md`: the pxekit to tftpkit link and any later link to a sibling kit are
+first-party links between repositories, so the path, git or registry choice there is one policy for all of them.
+
 ## Name
 
 `tftpkit` is not yet checked for crates.io, PyPI or trademarks; the scaffold's manifest carries `publish = false` with the
