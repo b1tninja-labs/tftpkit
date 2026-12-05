@@ -319,3 +319,35 @@ fn errata_4971_and_7167_end_is_data_shorter_than_blksize_not_datagram_length() {
     );
     assert!(!c.is_done());
 }
+
+#[test]
+fn blocks_are_delivered_in_order_with_offsets_and_acked_per_window() {
+    let (mut c, _) = start(|c| c.windowsize = Some(2));
+    c.handle(pkt(TID, oack(&[("windowsize", "2")])));
+    let data = |n: u16, len: usize| {
+        pkt(
+            TID,
+            Packet::Data {
+                block: n,
+                data: vec![n as u8; len],
+            },
+        )
+    };
+    // first block of a window of two: delivered, not yet acknowledged
+    let a = c.handle(data(1, 512));
+    assert!(matches!(&a[0], ClientAction::Deliver { offset: 0, data } if data.len() == 512));
+    assert!(sends(&a).is_empty());
+    // second block closes the window: delivered at 512, one ACK 2
+    let a = c.handle(data(2, 512));
+    assert!(matches!(&a[0], ClientAction::Deliver { offset: 512, .. }));
+    assert_eq!(sends(&a), [&Packet::Ack { block: 2 }]);
+    // the short final block is acknowledged at once, then the client dallies
+    let a = c.handle(data(3, 10));
+    assert!(matches!(&a[0], ClientAction::Deliver { offset: 1024, data } if data.len() == 10));
+    assert_eq!(sends(&a), [&Packet::Ack { block: 3 }]);
+    assert!(finished(&a).is_none() && !c.is_done());
+    assert_eq!(
+        finished(&c.handle(ClientEvent::Timeout)),
+        Some(&Outcome::Completed)
+    );
+}
