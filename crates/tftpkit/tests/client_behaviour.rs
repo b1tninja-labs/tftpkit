@@ -281,3 +281,41 @@ fn server_error_ends_with_peer_error() {
         })
     );
 }
+
+/// `tftp.errata`: RFC 1350 section 6 errata 4971 (says 512) and 7167 (says 524) disagree with
+/// each other and with the printed 516. The end of a transfer is a DATA block shorter than the
+/// block size, whatever the datagram length is.
+#[test]
+fn errata_4971_and_7167_end_is_data_shorter_than_blksize_not_datagram_length() {
+    // 511 data bytes: a 515 octet datagram, above 512 (4971) and below 524 (7167), but short.
+    let (mut c, _) = start(|_| {});
+    let acts = c.handle(pkt(
+        TID,
+        Packet::Data {
+            block: 1,
+            data: vec![1; 511],
+        },
+    ));
+    assert_eq!(sends(&acts), [&Packet::Ack { block: 1 }]);
+    assert_eq!(
+        finished(&c.handle(ClientEvent::Timeout)),
+        Some(&Outcome::Completed),
+        "a short block ends the transfer"
+    );
+
+    // 512 data bytes: a 516 octet datagram, below 524 (7167) but a full block: not the end.
+    let (mut c, _) = start(|_| {});
+    let acts = c.handle(pkt(
+        TID,
+        Packet::Data {
+            block: 1,
+            data: vec![1; 512],
+        },
+    ));
+    assert_eq!(sends(&acts), [&Packet::Ack { block: 1 }]);
+    assert!(
+        finished(&c.handle(ClientEvent::Timeout)).is_none(),
+        "a full block does not end the transfer"
+    );
+    assert!(!c.is_done());
+}
