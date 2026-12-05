@@ -629,3 +629,19 @@ fn name_policy_is_applied_before_any_file_access() {
         );
     }
 }
+
+/// `tftp.errata`: errata 4971 (512) and 7167 (524) for RFC 1350 section 6 disagree; the server
+/// ends a transfer on a block shorter than the block size, whatever the datagram length is.
+#[test]
+fn errata_4971_and_7167_server_ends_on_short_block_only() {
+    // 511 bytes: one short DATA, which is the end.
+    let (mut r, out) = Rig::new(ServerConfig::default(), &pattern(511), &[]);
+    assert_eq!(data_blocks(&out), [1]);
+    assert_eq!(r.ack(1).last(), Some(&Out::Finish(Outcome::Completed)));
+    // 512 bytes: a full block (516 octet datagram) is not the end; an empty block follows.
+    let (mut r, out) = Rig::new(ServerConfig::default(), &pattern(512), &[]);
+    assert_eq!(data_blocks(&out), [1]);
+    let out = r.ack(1);
+    assert!(matches!(&out[0], Out::Send(Packet::Data { block: 2, data }) if data.is_empty()));
+    assert_eq!(r.ack(2).last(), Some(&Out::Finish(Outcome::Completed)));
+}

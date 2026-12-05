@@ -189,3 +189,75 @@ fn state_machines_survive_random_events() {
         }
     }
 }
+
+/// `tftp.hostile.truncate`: every prefix of every valid packet is an error or a shorter
+/// reading of the same packet kind, never a panic.
+#[test]
+fn every_prefix_of_a_valid_packet_is_an_error_or_a_shorter_reading() {
+    let mut opts = Options::new();
+    opts.push("blksize", "1432");
+    opts.push("tsize", "0");
+    let mut samples = vec![
+        Packet::Rrq(Request {
+            filename: "boot/x".into(),
+            mode: Mode::Octet,
+            options: opts.clone(),
+        }),
+        Packet::Wrq(Request {
+            filename: "boot/x".into(),
+            mode: Mode::Netascii,
+            options: Options::new(),
+        }),
+        Packet::Data {
+            block: 7,
+            data: b"payload".to_vec(),
+        },
+        Packet::Ack { block: 7 },
+        Packet::error(ErrorCode::FileNotFound, "file not found"),
+        Packet::Oack(opts),
+    ];
+    let mut rng = SplitMix64(0x7121);
+    for _ in 0..fuzz_iterations(500) {
+        samples.push(random_packet(&mut rng));
+    }
+    for p in &samples {
+        let enc = p.encode().unwrap();
+        for n in 0..enc.len() {
+            let Ok(got) = Packet::decode(&enc[..n]) else {
+                continue;
+            };
+            // Anything that decodes from a strict prefix is the same kind of packet and a
+            // shorter reading of the original.
+            match (p, &got) {
+                (Packet::Rrq(a), Packet::Rrq(b)) | (Packet::Wrq(a), Packet::Wrq(b)) => {
+                    assert_eq!(a.filename, b.filename);
+                    assert_eq!(a.mode, b.mode);
+                    assert!(b.options.len() < a.options.len(), "prefix {n} of {p:?}");
+                }
+                (Packet::Data { block: a, data: x }, Packet::Data { block: b, data: y }) => {
+                    assert_eq!(a, b);
+                    assert!(y.len() < x.len() && x.starts_with(y), "prefix {n} of {p:?}");
+                }
+                (
+                    Packet::Error {
+                        code: a,
+                        message: x,
+                    },
+                    Packet::Error {
+                        code: b,
+                        message: y,
+                    },
+                ) => {
+                    assert_eq!(a, b);
+                    assert!(x.starts_with(y.as_str()), "prefix {n} of {p:?}");
+                }
+                (Packet::Oack(a), Packet::Oack(b)) => {
+                    assert!(b.len() < a.len(), "prefix {n} of {p:?}");
+                }
+                _ => panic!("prefix {n} of {p:?} decoded to {got:?}"),
+            }
+        }
+        // The full packet still decodes (guards against a loop that proves nothing).
+        assert!(Packet::decode(&enc).is_ok());
+    }
+}
