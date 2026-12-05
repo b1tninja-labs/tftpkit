@@ -11,3 +11,4 @@ First release. Moved from `pxekit-tftp`.
 - File-name sandbox, and `DirFiles` behind the `dirfs` feature (off by default).
 - `ServerEvent::Malformed` and `ClientEvent::Malformed` carry `was_error`; an ERROR is never answered with an ERROR.
 - No dependencies, no `unsafe`.
+- No reply to a broadcast, multicast or unspecified source or to port 0; each option answered once; a negotiated `blksize` is capped to `max_window_bytes`; the reply to a malformed datagram is a fixed 15-octet ERROR.

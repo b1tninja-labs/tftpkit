@@ -98,3 +98,69 @@ would have to be carried back by hand, so step 4 should follow step 3 closely (s
 - **Test names.** Rows name test files, not functions, because the functions were not read. Step 3.9 replaces file names
   with `file::function` anchors as each row closes.
 - **Path dependency across repositories** (D4), noted in step 4.6.
+
+## Reconciliation with pxekit main (085c63e), 2026-12-05
+
+`pxekit-tftp` changed after the copy of `9b46593`: the sweep fixes H1 to H3 (`d33a31d`, `04bbb03`) and the move of the
+file-system half to `pxeserve` (`ee17daa`). **tftpkit is the source of truth**; both sides were merged into it, local
+only. tftpkit HEAD after this change is recorded in the commit that adds this section.
+
+### What came from pxekit into tftpkit
+- H1: a stray ERROR from a stranger gets no reply, server and client (tftpkit already had this from `tftp.hostile.amplify`).
+- H2: `is_replyable` (crate-private, `server.rs`): no reply to a broadcast, multicast or unspecified address or to port 0;
+  `ServerSession::start` refuses such a peer with `Outcome::Refused("unusable source address")` and no actions but `Finish`;
+  the client applies it to stray replies; `Malformed` datagrams from such a source get no reply.
+- H3: `negotiate_read` answers each option once and the first usable value of a repeated option wins.
+- Tests: `hostile_client.rs`, `hostile_codec.rs`, `hostile_options.rs`, `hostile_sandbox.rs`, `hostile_server.rs`,
+  `common/hostile_rig.rs`; from `pxeserve/tests`: `sandbox_fs.rs` and `hostile_sandbox.rs` (here `hostile_sandbox_fs.rs`),
+  retargeted at `tftpkit::fs::DirFiles` and `tftpkit::sandbox::{LinkPolicy, resolve_under}` under the `dirfs` feature.
+  One pxekit assertion was changed on purpose (below). The sweep record is `docs/sweeps/pxekit-tftp-sweep.md`.
+
+### What stayed from tftpkit (pxekit lacks it)
+- `was_error` on the `Malformed` events and `packet::is_error_datagram`; `DecodeError::to_error_packet` has the fixed message
+  `bad packet` (`tftp.hostile.amplify`).
+- An ERROR as the **first** packet gets no reply (`Outcome::Refused("error packet instead of a request")`); pxekit answered it
+  with ERROR 4. The pxekit test `hostile_server::refusals_are_one_short_error_each` had that case; here it is the separate test
+  `an_error_as_the_first_packet_gets_no_reply`.
+- A negotiated `blksize` is capped to `max_window_bytes` (never below 8). pxekit's own bound (`max(max_window_bytes, blksize)`)
+  still holds.
+- The doc of `ServerEvent::Timeout` is truthful (a stale firing spends a retry); `tftp.timer`.
+- The `dirfs` feature (see below) and the extra evidence tests (`option_ranges.rs`, `fuzz_read_path.rs`, `roadmap_evidence.rs`,
+  `noio.rs`, `readme_in_sync.rs`).
+
+### The API differences pxekit must absorb
+| Item | pxekit-tftp at 085c63e | tftpkit |
+|---|---|---|
+| Crate and import path | `pxekit_tftp::...` | `tftpkit::...` (same item names) |
+| `DirFiles` | removed from pxekit-tftp; `pxeserve::files::DirFiles` | `tftpkit::fs::DirFiles`, feature `dirfs` (off by default) |
+| `LinkPolicy`, `resolve_under` | `pxeserve::files` | `tftpkit::sandbox::{LinkPolicy, resolve_under}`, feature `dirfs` |
+| `validate_name`, `SandboxError`, `FileProvider`, `FileReader`, `FileError`, `MemoryFiles` | in `pxekit_tftp` | same, always available |
+| `ServerEvent::Malformed { from, error }` | two fields | `{ from, error, was_error: bool }`; pass `tftpkit::packet::is_error_datagram(&datagram)` |
+| `ClientEvent::Malformed { from, error }` | two fields | `{ from, error, was_error: bool }`, same call |
+| `DecodeError::to_error_packet` message | the error text | fixed `bad packet` |
+| ERROR as the first packet | ERROR 4 reply | no reply, `Refused` |
+| Negotiated `blksize` | up to `max_blksize` | also at most `max_window_bytes` |
+| Fuzz scaling variable | `PXEKIT_FUZZ_ITERATIONS` | `TFTPKIT_FUZZ_ITERATIONS` |
+
+The code in `pxeserve/src/files.rs` and tftpkit's `fs.rs` plus the `dirfs` half of `sandbox.rs` is the same apart from imports
+and the feature gates (compared on 2026-12-05 by sorted, comment-stripped line sets: the only differences were the `use` lines
+and the `#[cfg(feature = "dirfs")]` attributes).
+
+### What pxekit and pxeserve must change (the switchover, not done here)
+1. `crates/pxeserve/Cargo.toml` and `crates/pxekit-fixtures/Cargo.toml`: replace `pxekit-tftp = { path = "../pxekit-tftp" }`
+   with `tftpkit = { path = "../../../tftpkit/crates/tftpkit", features = ["dirfs"] }` (pxeserve; fixtures needs no feature).
+2. Rename `pxekit_tftp::` to `tftpkit::` in: `pxeserve/src/files.rs`, `src/server.rs` (two config references and docs),
+   `src/server/files.rs`, `src/server/tftp.rs`, `src/simclient.rs`, `tests/hostile_sandbox.rs`, `tests/sandbox_fs.rs`,
+   `tests/server_loopback.rs`, `tests/simclient.rs`, and `pxekit-fixtures/tests/synthetic.rs`.
+3. Add `was_error` at the three `Malformed` construction sites: `pxeserve/src/server/tftp.rs:328`,
+   `pxeserve/src/simclient.rs:736`, `pxeserve/tests/server_loopback.rs:218`. Where the datagram bytes are in scope pass
+   `tftpkit::packet::is_error_datagram(&bytes)`.
+4. Choose for the file-system half (recommended A): **A** delete `pxeserve/src/files.rs` and its two test files and use
+   `tftpkit::fs::DirFiles` (one copy of the security-critical code; tftpkit's `sandbox_fs.rs` and `hostile_sandbox_fs.rs` are
+   those tests); **B** keep `pxeserve::files` and not enable `dirfs` (two copies; a fix must be made twice).
+5. Delete `crates/pxekit-tftp` (including its tests, which now live here), remove it from workspace and lint-allow lists,
+   repoint the `tftp.*` ROADMAP rows, `docs/sweeps/tftp.md` and `docs/rfc-map.md`; keep `pxekit/PLAN.md` honest: the
+   "only pxeserve touches the file system" line is still true under option B and true under option A only if
+   `dirfs` is described as pxeserve's chosen provider.
+6. Run pxekit's four gates and `cargo test -p pxeserve` before and after; the simulated end-to-end test must give the same
+   result.

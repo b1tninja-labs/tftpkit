@@ -25,6 +25,18 @@ use crate::packet::{DecodeError, ErrorCode, Mode, Options, Packet, Request};
 use crate::provider::FileError;
 use crate::sandbox::validate_name;
 
+/// True when a datagram may be answered at `a`: a unicast address with a real port.
+///
+/// A reply to a broadcast, multicast or unspecified address, or to port 0, can only come from a
+/// spoofed or broken source and would reach many hosts (or none) for one request.
+pub(crate) fn is_replyable(a: &SocketAddr) -> bool {
+    let ip = a.ip();
+    a.port() != 0
+        && !ip.is_unspecified()
+        && !ip.is_multicast()
+        && ip != std::net::Ipv4Addr::BROADCAST
+}
+
 /// How a session ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
@@ -158,7 +170,13 @@ impl ServerSession {
             retries: 0,
         };
         let mut acts = Vec::new();
-        s.begin(first, &mut acts);
+        if is_replyable(&peer) {
+            s.begin(first, &mut acts);
+        } else {
+            acts.push(ServerAction::Finish(Outcome::Refused(
+                "unusable source address".into(),
+            )));
+        }
         (s, acts)
     }
 
@@ -260,7 +278,7 @@ impl ServerSession {
                 } else {
                     // RFC 1350 section 4: answer a wrong TID with an error "while not
                     // disturbing the transfer", but never answer an ERROR with an ERROR.
-                    if !matches!(packet, Packet::Error { .. }) {
+                    if is_replyable(&from) && !matches!(packet, Packet::Error { .. }) {
                         acts.push(ServerAction::Send {
                             to: from,
                             packet: Packet::error(ErrorCode::UnknownTid, "unknown transfer ID"),
@@ -273,7 +291,7 @@ impl ServerSession {
                 error,
                 was_error,
             } => {
-                if !was_error {
+                if !was_error && is_replyable(&from) {
                     acts.push(ServerAction::Send {
                         to: from,
                         packet: error.to_error_packet(),
