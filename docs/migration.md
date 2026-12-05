@@ -164,3 +164,10 @@ and the `#[cfg(feature = "dirfs")]` attributes).
    `dirfs` is described as pxeserve's chosen provider.
 6. Run pxekit's four gates and `cargo test -p pxeserve` before and after; the simulated end-to-end test must give the same
    result.
+
+### Further differences after the 2026-12-05 review (commit `647c884`)
+- `windowsize` is granted and requested at most 32767 (`tftpkit::packet::MAX_SAFE_WINDOWSIZE`); pxekit-tftp granted up to 65535. Any pxekit test or fixture that asks for a window above 32767 expects the smaller answer.
+- A provider's `FileError::Other` text reaches the peer truncated to 64 octets with control characters dropped.
+- IPv4-mapped IPv6 broadcast, multicast and unspecified sources are refused like their IPv4 forms (a dual-stack `pxeserve` socket reports IPv4 peers that way).
+- A client that has acknowledged the final block ends `Completed` on a damaged datagram, and after `max_retries` re-ACKs of retransmitted final blocks; the re-ACKs set no timer.
+- `DirFiles::with_max_name_len(n)` exists; pass `ServerConfig::max_name_len`.
