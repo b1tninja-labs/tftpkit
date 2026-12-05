@@ -360,3 +360,45 @@ fn write_request_and_netascii_are_refused() {
         ));
     }
 }
+
+/// The simulated network really drops and duplicates datagrams: a lossy run needs
+/// retransmissions (more DATA than blocks) and still delivers the file; a duplicating run
+/// still delivers each block exactly once.
+#[test]
+fn simulated_loss_and_duplication_are_exercised() {
+    let timeout = std::time::Duration::from_millis(200);
+    let scenario = |seed: u64, blocks: usize| {
+        let mut sc = Scenario::new(seed, 64 * blocks);
+        sc.client.blksize = Some(64);
+        sc.client.timeout = timeout;
+        sc.server.default_timeout = timeout;
+        sc
+    };
+    let blocks = |sc: &Scenario| (sc.file.len() / 64 + 1) as u64;
+
+    let clean = scenario(21, 300);
+    let r = run(&clean);
+    check_ok(&clean, &r);
+    assert_eq!(
+        r.data_sent,
+        blocks(&clean),
+        "no loss means no retransmission"
+    );
+
+    let mut lossy = scenario(21, 300);
+    lossy.loss = 30;
+    let r = run(&lossy);
+    check_ok(&lossy, &r);
+    assert!(
+        r.data_sent > blocks(&lossy),
+        "30% loss must force retransmissions, saw {} DATA for {} blocks",
+        r.data_sent,
+        blocks(&lossy)
+    );
+
+    // every datagram duplicated: the harness asserts the client delivers no gap or repeat
+    let mut dup = scenario(22, 50);
+    dup.dup = 100;
+    let r = run(&dup);
+    check_ok(&dup, &r);
+}
