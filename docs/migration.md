@@ -35,6 +35,8 @@ dependency.
 
 ## Step 3: copy into tftpkit
 
+**Done 2026-12-05 (tftpkit `d2929d2`)**, on the owner's "implement" instruction and before step 1 was met, because the copy only reads pxekit. Copied from pxekit `9b46593` (the crate's last commit there is `578bfae`; `git status` of the crate was clean). Not done: step 4, which stays gated on step 1. A diff of `pxekit-tftp` against this copy at the freeze is the drift check; changes made in pxekit after `9b46593` are not here.
+
 1. Check `git rev-parse --show-toplevel` is `D:/code/tftpkit` before every commit here.
 2. Per D5: either `git subtree split -P crates/pxekit-tftp` in pxekit and merge the result here, or one commit here that
    copies the files and names the pxekit freeze hash in its message (default).

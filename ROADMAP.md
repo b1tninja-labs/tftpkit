@@ -8,19 +8,18 @@ spine with status checked through the `rfc_*` tools; `docs/migration.md` holds t
 
 Status:
 
-- `[open]` not built **in this repository**; every named test is an `#[ignore]` stub in
-  `crates/tftpkit/tests/roadmap_stubs.rs` whose reason names the row id, never deleted, moved to the owning module's
-  tests when the row is built (a pointer stays here). The stub file does not exist yet: it is created with the first
-  code change, together with the stubs, because this change writes documents only.
+- `[open]` not proven **in this repository**: the behaviour is missing, or a clause of the row has no test that fails
+  when it is broken (the Test cell says which). A row with no test at all points at a stub
+  `crates/tftpkit/tests/roadmap_stubs.rs::<id>` that is `#[ignore]`d with the row id as its reason; that file is not
+  created yet, and the rows that still need it (`tftp.timer`, `tftp.docs`, `mig.*`, `pub.*`) point at it.
 - `[ok]` the named tests exist **here**, passed here, and each was shown to fail when the behaviour it checks was broken
-  once (`AGENTS.md`: a test that cannot fail is not a test). Nothing is `[ok]` yet: every row below is `[open]`.
+  once (`AGENTS.md`: a test that cannot fail is not a test). On 2026-12-05 four subagents closed the rows marked `[ok]` below: each made one small mutation in `src`, saw the named test fail, and reverted it (the added tests are in the history; the mutations were not committed).
 
-Rows whose behaviour already exists in `pxekit-tftp` say so in the Obligation cell as "exists in pxekit-tftp: `<test
-file>`". That is a statement about where the evidence will come from when the code moves, not credit: a row closes when
-its test passes in this repository, after the move, with the break-it-once check repeated here. The test files named are
-those under `D:\code\pxekit\crates\pxekit-tftp\tests` (`rfc_vectors.rs`, `server_behaviour.rs`, `client_behaviour.rs`,
-`transfer_sim.rs`, `codec_fuzz.rs`, `sandbox_sweep.rs`), identified by file name from a directory listing, not by test
-function: the functions were not read.
+Obligation cells that say "exists in pxekit-tftp" record where the behaviour came from; they are not credit. A row closed
+only when its test passed here and failed under a mutation here. The Test column names `file::fn` under
+`crates/tftpkit/tests`. Rows found not to match the code were rewritten to match it (clamping, the default timeout range,
+the restart point, `tftp.hostile.amplify` known failing, `tftp.timer` added); where the code is policy and the RFC is
+silent, the row says "policy".
 
 Anchors cite sources as listed in `docs/sources.md`. "(primarysource)" means the section was read through the `rfc_*`
 tools on 2026-12-05. "(pxekit-tftp README)" means the claim is that crate's own statement of its behaviour and has not
