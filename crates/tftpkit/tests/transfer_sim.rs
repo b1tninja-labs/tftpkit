@@ -396,9 +396,19 @@ fn simulated_loss_and_duplication_are_exercised() {
         blocks(&lossy)
     );
 
-    // every datagram duplicated: the harness asserts the client delivers no gap or repeat
+    // every datagram duplicated: the client sees each DATA twice and answers the repeat with
+    // an extra ACK, so it emits more packets than on a clean network; the harness asserts it
+    // still delivers no gap or repeat
+    let calm = scenario(22, 50);
+    let calm_r = run(&calm);
     let mut dup = scenario(22, 50);
     dup.dup = 100;
     let r = run(&dup);
     check_ok(&dup, &r);
+    assert!(
+        r.client_sent.len() > calm_r.client_sent.len(),
+        "duplicated DATA must provoke extra ACKs: {} vs {}",
+        r.client_sent.len(),
+        calm_r.client_sent.len()
+    );
 }
