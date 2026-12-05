@@ -29,6 +29,12 @@ pub const MIN_BLKSIZE: u16 = 8;
 pub const MAX_BLKSIZE: u16 = 65464;
 /// RFC 7440 section 3: "The valid values range MUST be between 1 and 65535 blocks".
 pub const MAX_WINDOWSIZE: u16 = 65535;
+/// Largest `windowsize` this crate grants or requests: half the block-number space.
+///
+/// RFC 7440 allows up to 65535, but an acknowledgement is a 16-bit block number: with a window
+/// of 32768 blocks or more a stale ACK for an earlier block cannot be told from an ACK inside
+/// the window. This is policy, not an RFC rule; a request for more is answered with this value.
+pub const MAX_SAFE_WINDOWSIZE: u16 = 32767;
 /// RFC 2349 (Timeout Interval Option): valid values are "1" to "255" seconds inclusive.
 pub const MAX_TIMEOUT_SECS: u8 = 255;
 

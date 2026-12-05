@@ -12,3 +12,4 @@ First release. Moved from `pxekit-tftp`.
 - `ServerEvent::Malformed` and `ClientEvent::Malformed` carry `was_error`; an ERROR is never answered with an ERROR.
 - No dependencies, no `unsafe`.
 - No reply to a broadcast, multicast or unspecified source or to port 0; each option answered once; a negotiated `blksize` is capped to `max_window_bytes`; the reply to a malformed datagram is a fixed 15-octet ERROR.
+- Review fixes: IPv4-mapped IPv6 broadcast, multicast and unspecified sources are refused; provider error text is bounded and control characters are dropped; a client that has finished a transfer ignores damaged datagrams and ends the dally after `max_retries` re-ACKs; windows above 32767 blocks are not granted or requested (`MAX_SAFE_WINDOWSIZE`); `DirFiles::with_max_name_len`.

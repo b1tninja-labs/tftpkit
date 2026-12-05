@@ -30,8 +30,8 @@ The name is not yet reserved on crates.io; `publish = false` stays until the che
 
 - Codec for RRQ, WRQ, DATA, ACK, ERROR, OACK; options appended to requests; option names
   lower-cased on decode; duplicate options rejected; requests over 512 octets rejected.
-- Option negotiation (server, read requests): `blksize` (8..=65464), `tsize`, `timeout` (1..=255),
-  `windowsize` (1..=65535). Invalid values are omitted, never errors. blksize/windowsize larger than
+- Option negotiation (server, read requests): `blksize` (8..=65464), `tsize`, `timeout` (the codec takes 1..=255, the default server grants 1..=60),
+  `windowsize` (1..=65535 accepted, at most 32767 granted: a larger window makes a stale ACK ambiguous). Invalid values are omitted, never errors. blksize/windowsize larger than
   the server limit are answered with the limit; `timeout` is echoed unchanged or omitted. With no
   option accepted there is no OACK and the transfer starts with DATA 1.
 - Octet only. netascii and mail are refused with ERROR 4; WRQ is refused with ERROR 2.

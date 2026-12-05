@@ -105,7 +105,7 @@ codec alone has no consumer yet that would pay for the extra manifest.
 
 A TFTP server is reachable by every host on its segment, and the file name, the options and the block numbers are all
 theirs. Every parse of bytes from a peer returns an error or a shorter reading, never panics, never sizes an allocation
-from an unchecked field, and the reply to a request is bounded (`tftp.hostile.truncate`, `.fuzz`, `.amplify`). The file
+from an unchecked field, and the reply to a *refused or malformed* request is one small ERROR (`tftp.hostile.truncate`, `.fuzz`, `.amplify`). An *accepted* read is answered with data, about 50 times a 10-octet request for the first block, which is inherent in TFTP; the control for that is the caller's per-source rate and concurrency limits, not this crate. The file
 name goes through the sandbox before any file is opened (`tftp.sandbox.lexical`). Residual risk that the code of
 `pxekit-tftp` already records and that moves with it: a swap between the sandbox check and `open` (the served root must
 not be writable by untrusted users), and symlink tests that skip themselves on Windows without privilege.

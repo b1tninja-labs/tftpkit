@@ -43,10 +43,13 @@ fn timeout_range_is_1_to_255() {
 }
 
 #[test]
-fn windowsize_range_is_1_to_65535() {
+fn windowsize_range_is_1_to_65535_and_granted_up_to_32767() {
     assert_eq!(answered("windowsize", "0"), None);
     assert_eq!(answered("windowsize", "1").as_deref(), Some("1"));
-    assert_eq!(answered("windowsize", "65535").as_deref(), Some("65535"));
-    // above the RFC maximum the answer is the smaller value, never the larger request
-    assert_eq!(answered("windowsize", "65536").as_deref(), Some("65535"));
+    // RFC 7440 allows 65535; this crate grants at most 32767 (`MAX_SAFE_WINDOWSIZE`, policy:
+    // a stale ACK is ambiguous in a window of 32768 or more), never more than was asked
+    assert_eq!(answered("windowsize", "32767").as_deref(), Some("32767"));
+    assert_eq!(answered("windowsize", "32768").as_deref(), Some("32767"));
+    assert_eq!(answered("windowsize", "65535").as_deref(), Some("32767"));
+    assert_eq!(answered("windowsize", "65536").as_deref(), Some("32767"));
 }

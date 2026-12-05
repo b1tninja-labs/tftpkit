@@ -16,6 +16,13 @@ pub struct DirFiles {
 }
 
 impl DirFiles {
+    /// Longest file name accepted (default 255), normally `ServerConfig::max_name_len`.
+    #[must_use]
+    pub fn with_max_name_len(mut self, n: usize) -> Self {
+        self.max_name_len = n;
+        self
+    }
+
     /// Serve from `root` (canonicalized now; it must exist).
     ///
     /// # Errors

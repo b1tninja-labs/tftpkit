@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use crate::block::Rollover;
-use crate::packet::{MAX_BLKSIZE, MAX_WINDOWSIZE};
+use crate::packet::{MAX_BLKSIZE, MAX_SAFE_WINDOWSIZE};
 
 /// Limits for one server session. The defaults follow the Ethernet example of RFC 7440
 /// section 6: windowsize 8, blksize 1456, 6 retransmission attempts, 1 second timeout.
@@ -14,7 +14,8 @@ pub struct ServerConfig {
     /// Largest `windowsize` the server will grant.
     pub max_windowsize: u16,
     /// Upper bound on `windowsize * blksize`; the window is reduced to fit. This bounds the
-    /// memory one session can make the server allocate per read.
+    /// memory one session can make the server allocate per read (at peak about three copies of the
+    /// window exist: the read buffer, the retransmission window and the packets in the actions).
     ///
     /// A negotiated `blksize` is also capped to this (never below 8). A transfer with no
     /// `blksize` option uses 512-octet blocks, so a value below 512 does not bound that case.
@@ -99,5 +100,5 @@ pub(crate) fn clamp_blksize(v: u16) -> u16 {
 }
 
 pub(crate) fn clamp_windowsize(v: u16) -> u16 {
-    v.clamp(1, MAX_WINDOWSIZE)
+    v.clamp(1, MAX_SAFE_WINDOWSIZE)
 }

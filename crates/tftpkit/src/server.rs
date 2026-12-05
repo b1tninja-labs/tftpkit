@@ -30,11 +30,28 @@ use crate::sandbox::validate_name;
 /// A reply to a broadcast, multicast or unspecified address, or to port 0, can only come from a
 /// spoofed or broken source and would reach many hosts (or none) for one request.
 pub(crate) fn is_replyable(a: &SocketAddr) -> bool {
-    let ip = a.ip();
+    // A dual-stack socket reports an IPv4 peer as `::ffff:a.b.c.d`: judge the IPv4 address.
+    let ip = a.ip().to_canonical();
     a.port() != 0
         && !ip.is_unspecified()
         && !ip.is_multicast()
         && ip != std::net::Ipv4Addr::BROADCAST
+}
+
+/// Longest provider error text sent to a peer, in bytes.
+const MAX_PEER_MESSAGE: usize = 64;
+
+/// A provider's error text made safe to send: control characters (NUL would make the packet
+/// unencodable) are dropped and the length is bounded, on a character boundary.
+fn peer_message(m: &str) -> String {
+    let mut out = String::new();
+    for c in m.chars().filter(|c| !c.is_control()) {
+        if out.len() + c.len_utf8() > MAX_PEER_MESSAGE {
+            break;
+        }
+        out.push(c);
+    }
+    out
 }
 
 /// How a session ended.
@@ -311,7 +328,7 @@ impl ServerSession {
                         FileError::AccessDenied => {
                             (ErrorCode::AccessViolation, "access violation".into())
                         }
-                        FileError::Other(m) => (ErrorCode::NotDefined, m),
+                        FileError::Other(m) => (ErrorCode::NotDefined, peer_message(&m)),
                     };
                     self.refuse(&mut acts, code, &msg, started);
                 }

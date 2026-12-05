@@ -4,7 +4,8 @@
 //! server's well-known port (69), then every datagram that arrives for this session's local
 //! port is fed in. The client locks on to the source address and port of the server's first
 //! reply (RFC 1350 section 4: "the response ... uses a TID chosen by the server") and answers
-//! packets from any other source with ERROR 5 without disturbing the transfer.
+//! packets from any other source with ERROR 5 without disturbing the transfer (never an ERROR,
+//! and nothing at all before the lock: a packet from another source is then dropped).
 //!
 //! The client dallies after the last block (RFC 1350 section 6: "dallying is encouraged"): it
 //! waits one timeout interval and re-acknowledges a retransmitted final block.
@@ -107,7 +108,10 @@ impl ClientSession {
             requested.push("blksize", b.to_string());
         }
         if let Some(w) = cfg.windowsize {
-            requested.push("windowsize", w.to_string());
+            requested.push(
+                "windowsize",
+                w.min(crate::packet::MAX_SAFE_WINDOWSIZE).to_string(),
+            );
         }
         if let Some(t) = cfg.timeout_secs {
             requested.push("timeout", t.to_string());
@@ -211,7 +215,10 @@ impl ClientSession {
                 error,
                 was_error,
             } => {
-                if Some(from) == self.peer {
+                if Some(from) == self.peer && self.state == State::Dally {
+                    // the transfer is complete: a damaged datagram afterwards changes nothing
+                    self.end(&mut acts, Outcome::Completed);
+                } else if Some(from) == self.peer {
                     if was_error {
                         // never answer an ERROR with an ERROR
                         self.end(&mut acts, Outcome::Failed(error.to_string()));
@@ -359,9 +366,20 @@ impl ClientSession {
 
     fn on_data(&mut self, block: u16, data: Vec<u8>, acts: &mut Vec<ClientAction>) {
         if self.state == State::Dally {
-            // The final ACK was lost and the sender retransmitted: acknowledge again.
-            let p = self.last_tx.clone();
-            self.tx(acts, p);
+            // The final ACK was lost and the sender retransmitted: acknowledge again, without
+            // re-arming the timer, and give up (the file is complete) after `max_retries`
+            // re-acknowledgements so a peer that keeps sending cannot hold the session open.
+            self.retries += 1;
+            if self.retries > self.cfg.max_retries {
+                self.end(acts, Outcome::Completed);
+                return;
+            }
+            if let p @ Packet::Ack { .. } = self.last_tx.clone() {
+                acts.push(ClientAction::Send {
+                    to: self.dest(),
+                    packet: p,
+                });
+            }
             return;
         }
         if self.state == State::AwaitFirst {
