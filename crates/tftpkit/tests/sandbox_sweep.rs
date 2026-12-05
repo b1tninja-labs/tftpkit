@@ -326,3 +326,145 @@ fn in_root_junction_follows_link_policy() {
     let lax = DirFiles::new(&root, LinkPolicy::WithinRoot).unwrap();
     assert_eq!(read_all(&lax, "alias/f.bin").unwrap(), b"data");
 }
+
+/// Tag a file or empty directory with a reparse tag that std does not call a symlink
+/// (`AppExecLink`, cloud placeholders, `LX_SYMLINK`, ...). Safe Rust cannot issue
+/// `FSCTL_SET_REPARSE_POINT`, so a PowerShell child does it; returns false when that is not
+/// possible, and the test reports SKIPPED.
+#[cfg(windows)]
+fn try_plain_reparse(path: &Path, tag: u32, is_dir: bool, script_dir: &Path) -> bool {
+    const SCRIPT: &str = r#"
+param([string]$Path, [string]$Tag, [string]$Dir)
+Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices; using Microsoft.Win32.SafeHandles;
+public static class RP {
+ [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Unicode)] static extern SafeFileHandle CreateFileW(string n,uint a,uint s,IntPtr sa,uint d,uint f,IntPtr t);
+ [DllImport("kernel32.dll",SetLastError=true)] static extern bool DeviceIoControl(SafeFileHandle h,uint c,byte[] i,uint il,IntPtr o,uint ol,out uint r,IntPtr ov);
+ public static int Set(string path, uint tag, bool dir) {
+  var h = CreateFileW(path,0x40000000,3,IntPtr.Zero,3,0x00200000u|(dir?0x02000000u:0u),IntPtr.Zero);
+  if (h.IsInvalid) return Marshal.GetLastWin32Error();
+  byte[] b = new byte[12];
+  BitConverter.GetBytes(tag).CopyTo(b,0);
+  BitConverter.GetBytes((ushort)4).CopyTo(b,4);
+  uint r; bool ok = DeviceIoControl(h,0x000900A4,b,12,IntPtr.Zero,0,out r,IntPtr.Zero);
+  int e = ok ? 0 : Marshal.GetLastWin32Error(); h.Dispose(); return e;
+ }
+}
+"@
+exit ([RP]::Set($Path, [uint32]$Tag, $Dir -eq "1"))
+"#;
+    let script = script_dir.join("set-reparse.ps1");
+    if fs::write(&script, SCRIPT).is_err() {
+        return false;
+    }
+    std::process::Command::new("powershell")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+        ])
+        .arg(&script)
+        .arg(path)
+        .arg(tag.to_string())
+        .arg(if is_dir { "1" } else { "0" })
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+
+/// A reparse point whose tag is neither `IO_REPARSE_TAG_SYMLINK` nor
+/// `IO_REPARSE_TAG_MOUNT_POINT` is not `is_symlink()` to std, and it stays inside the root,
+/// so neither the symlink test nor the canonical-root check refuses it. Only the
+/// `is_reparse` attribute test does. Without that clause the walk goes on to `canonicalize`,
+/// which fails on the unhandled tag (an `Io` error, not `Escape`).
+#[cfg(windows)]
+#[test]
+fn plain_reparse_point_is_refused_by_attribute_alone() {
+    use tftpkit::sandbox::resolve_under;
+    const TAG_UNHANDLED: u32 = 0x8000_0024; // a Microsoft tag with no handler here
+    let t = Tmp::new("reparse-plain");
+    let scripts = t.0.join("scripts");
+    let root = t.0.join("root");
+    fs::create_dir_all(&scripts).unwrap();
+    fs::create_dir_all(root.join("rdir")).unwrap();
+    fs::write(root.join("rfile.bin"), b"x").unwrap();
+    fs::write(root.join("ok.bin"), b"ok").unwrap();
+    let file_ok = try_plain_reparse(&root.join("rfile.bin"), TAG_UNHANDLED, false, &scripts);
+    let dir_ok = try_plain_reparse(&root.join("rdir"), TAG_UNHANDLED, true, &scripts);
+    if !(file_ok && dir_ok) {
+        eprintln!("SKIPPED: cannot set a plain reparse tag here (powershell or file system)");
+        return;
+    }
+    // the premise: std does not see these as symlinks
+    for n in ["rfile.bin", "rdir"] {
+        let md = fs::symlink_metadata(root.join(n)).unwrap();
+        assert!(!md.file_type().is_symlink(), "{n}: premise");
+    }
+    let canon = fs::canonicalize(&root).unwrap();
+    assert_eq!(
+        resolve_under(&canon, &["rfile.bin"], LinkPolicy::Refuse),
+        Err(SandboxError::Escape)
+    );
+    assert_eq!(
+        resolve_under(&canon, &["rdir"], LinkPolicy::Refuse),
+        Err(SandboxError::Escape)
+    );
+    let strict = DirFiles::new(&root, LinkPolicy::Refuse).unwrap();
+    assert!(matches!(
+        strict.open("rfile.bin"),
+        Err(FileError::AccessDenied)
+    ));
+    // WithinRoot does not refuse on the attribute; the unhandled tag then cannot be opened
+    // at all, so it is still not served.
+    let lax = DirFiles::new(&root, LinkPolicy::WithinRoot).unwrap();
+    assert!(lax.open("rfile.bin").is_err());
+    // a neighbour without the tag is unaffected
+    assert_eq!(read_all(&strict, "ok.bin").unwrap(), b"ok");
+}
+
+#[test]
+fn symlink_availability_is_reported() {
+    // `symlink_escape_is_refused` returns early without privilege; say so on stdout too,
+    // where `cargo test -- --nocapture` and the CI log show it next to the result.
+    let t = Tmp::new("symlink-probe");
+    fs::write(t.0.join("target"), b"t").unwrap();
+    let can = try_symlink_file(&t.0.join("target"), &t.0.join("probe"));
+    println!(
+        "symlink creation: {}",
+        if can {
+            "available (symlink_escape_is_refused runs)"
+        } else {
+            "SKIPPED (no privilege: symlink_escape_is_refused returns early)"
+        }
+    );
+}
+
+#[test]
+fn nested_regular_file_missing_file_and_directory() {
+    use tftpkit::sandbox::resolve_under;
+    let t = Tmp::new("nested");
+    let root = t.0.join("root");
+    fs::create_dir_all(root.join("a/b")).unwrap();
+    fs::write(root.join("a/b/c.bin"), b"deep").unwrap();
+    let canon = fs::canonicalize(&root).unwrap();
+    for policy in [LinkPolicy::Refuse, LinkPolicy::WithinRoot] {
+        let got = resolve_under(&canon, &["a", "b", "c.bin"], policy).unwrap();
+        assert_eq!(got, canon.join("a").join("b").join("c.bin"), "{policy:?}");
+        assert_eq!(
+            resolve_under(&canon, &["a", "b", "missing"], policy),
+            Err(SandboxError::NotFound),
+            "{policy:?}"
+        );
+        assert_eq!(
+            resolve_under(&canon, &["nodir", "x"], policy),
+            Err(SandboxError::NotFound),
+            "{policy:?}"
+        );
+        let p = DirFiles::new(&root, policy).unwrap();
+        assert_eq!(read_all(&p, "a/b/c.bin").unwrap(), b"deep");
+        assert!(matches!(p.open("a/b/missing"), Err(FileError::NotFound)));
+        assert!(matches!(p.open("a/b"), Err(FileError::AccessDenied)));
+        assert!(matches!(p.open("a"), Err(FileError::AccessDenied)));
+    }
+}
