@@ -21,7 +21,7 @@ number. RFC 1350, 7440, 1123 and 3617 are numbered.
 | RFC 3617 | URI Scheme and Applicability Statement for TFTP | Informational, current (Independent stream) | 2003-10 | none | security and applicability statement (5); the URI scheme is not built |
 | RFC 1785 | TFTP Option Negotiation Analysis | Informational, current; updates RFC 1350 | 1995-03 | none | context: options in a request do not cause pathological behaviour on servers without option support; not cited by a row |
 | RFC 2090 | TFTP Multicast Option | **Experimental**, current | 1997-02 | none | **not implemented**; recorded so nobody reads it as part of the option set |
-| RFC 8085 (BCP 145) | UDP Usage Guidelines | Best Current Practice, current; obsoletes RFC 5405; updated by RFC 8899 | 2017-03 | 1 verified | the successor of RFC 5405, which RFC 7440 6 cites. **Not read**; section 3.1 of it is not confirmed to be what RFC 7440 means |
+| RFC 8085 (BCP 145) | UDP Usage Guidelines | Best Current Practice, current; obsoletes RFC 5405; updated by RFC 8899 | 2017-03 | 1 verified | the successor of RFC 5405, which RFC 7440 6 cites. Its section 3.1 is "Congestion Control Guidelines" (read by a research subagent through `rfc_*`, 2026-12-05, report in the shared notes folder as `rfc-recheck.md`, not re-read here), the counterpart of the RFC 5405 3.1 that RFC 7440 6 names |
 | RFC 768 (STD 6) | User Datagram Protocol | Internet Standard, current; updated by RFC 9868 | 1980-08 | none | transport; context only |
 | BCP 14 | RFC 2119 and RFC 8174 | Best Current Practice, current | 1997 and 2017 | 8 verified (as the alias reports) | wording convention for MUST and SHOULD in the rows |
 | RFC 1782 | TFTP Option Extension | Proposed Standard, **OBSOLETE**, obsoleted by RFC 2347 | 1995-03 | none | **do not cite** |
@@ -50,6 +50,8 @@ Each line is a claim a row makes, the ref that carries it, and whether the wordi
 | The sender must never resend the current DATA on receipt of a duplicate ACK ("MUST contain the fix") | RFC 1123 4.2.3.1 paragraph 2 | read |
 | TFTP has no access control inside the protocol and no protection against a man in the middle; implementations should check the bounds of transfers; its use is strongly discouraged except where memory and CPU are at the highest premium | RFC 3617 5 paragraphs 2, 6 | read |
 | RFC 2349 says the basic protocol has no security mechanism and the extensions add no additional risk | RFC 2349 "Security Considerations" | read |
+| A server SHOULD include configurable access control over what pathnames are allowed | RFC 1123 4.2.3.4 paragraph 1 | read |
+| netascii is ASCII (USASI X3.4-1968) with the Telnet modifications, 8 bit; mail mode "is obsolete and should not be implemented or used" | RFC 1350 1 paragraph 3 | read |
 | Nothing in RFC 1350 or RFC 7440 addresses a block number past 65535 | `rfc_grep` of both documents for 65535, 65536, roll, wrap, overflow, largest, maximum (RFC 1350: no match; RFC 7440: only the windowsize range and the retry example); `rfc_search` for the topic returned no passage that does | grep and search; RFC 2347 to 2349 read through their option text only |
 
 ## Errata that matter
@@ -59,6 +61,7 @@ Each line is a claim a row makes, the ref that carries it, and whether the wordi
 | RFC 1350 | 4971, verified, editorial | 6 | Changes "Datagram length < 516" to "< 512". Disagrees with 7167. |
 | RFC 1350 | 7167, verified, technical | 6 | Changes the same text to "< 524", on the argument, in its note, that "Datagram" means the UDP datagram (the note was read only in part; how 524 is derived is not claimed here). The two errata contradict each other and the printed 516. `tftp.errata` ends a transfer on a DATA with fewer data bytes than the block size and never on a datagram length |
 | RFC 1350 | one held for document update | not read | Not read; the verified status of the other two is what the tool reports as authoritative |
+| RFC 1123 | 9207, **reported (unverified)**, section 4.2.3.1 | 4.2.3.1 | Says the example's "ACK X+3" should echo X+2. Reported by the subagent, not read by me; not relied on: the fix itself (paragraph 2) is unaffected |
 | RFC 2347 | 1258, verified, technical | Examples | The write example is printed with RRQ where it should say WRQ. A test vector built from the example must use opcode 2 |
 
 ## Not in the RFC series, and not read

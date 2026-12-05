@@ -4,9 +4,18 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "tftpkit: a Rust crate"
+description = "Sans-I/O TFTP: codec, option extensions, server and client state machines, path sandbox"
 readme = "../../README.md"
 publish = false # remove once the name is confirmed free: python names.py --crates tftpkit
+
+[features]
+default = []
+# `DirFiles`, `LinkPolicy` and `resolve_under`: the only code that touches the file system.
+dirfs = []
+
+[dev-dependencies]
+# Enables `dirfs` for the test run so the sandbox sweeps run under plain `cargo test`.
+tftpkit = { path = ".", features = ["dirfs"] }
 
 [lints]
 workspace = true
