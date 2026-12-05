@@ -22,7 +22,7 @@ the file boundary; `MemoryFiles` implements it; `DirFiles` (feature `dirfs`, off
 
 A path dependency while the project has no remote (`ROADMAP.md` D4):
 
-    tftpkit = { path = "../tftpkit/crates/tftpkit" }    # add features = ["dirfs"] for DirFiles
+    tftpkit = "0.1"    # add features = ["dirfs"] for DirFiles
 
 The name is not yet reserved on crates.io; `publish = false` stays until the check.
 

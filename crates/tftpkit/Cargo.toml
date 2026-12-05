@@ -4,9 +4,13 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "Sans-I/O TFTP: codec, option extensions, server and client state machines, path sandbox"
-readme = "../../README.md"
-publish = false # remove once the name is confirmed free: python names.py --crates tftpkit
+description = "Sans-I/O TFTP: codec, option extensions (blksize, tsize, timeout, windowsize), server and client state machines, path sandbox"
+repository = "https://github.com/b1tninja-labs/tftpkit"
+readme = "README.md"
+keywords = ["tftp", "sans-io", "network-boot", "pxe", "protocol"]
+categories = ["network-programming", "parser-implementations"]
+include = ["src/**", "README.md", "LICENSE", "CHANGELOG.md", "Cargo.toml"]
+publish = false # removed only at publish time, by the publisher
 
 [features]
 default = []
