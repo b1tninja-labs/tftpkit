@@ -52,7 +52,10 @@ pub fn negotiate_read(cfg: &ServerConfig, req: &Options, file_size: u64) -> Nego
         };
         match name {
             "blksize" if v >= u64::from(MIN_BLKSIZE) => {
-                let cap = clamp_blksize(cfg.max_blksize);
+                // one window is never smaller than one block, so a block must itself fit
+                // `max_window_bytes` (but never below the RFC 2348 minimum)
+                let by_bytes = u16::try_from(cfg.max_window_bytes).unwrap_or(u16::MAX);
+                let cap = clamp_blksize(cfg.max_blksize).min(by_bytes.max(MIN_BLKSIZE));
                 blk = Some(u16::try_from(v.min(u64::from(cap))).unwrap_or(cap));
             }
             "windowsize" if v >= 1 => {

@@ -167,7 +167,7 @@ fn server_read_path_survives_random_reads_acks_and_timeouts() {
 fn huge_option_values_allocate_nothing_before_open_and_bound_the_read() {
     const PRE_OPEN_STATE_BOUND: usize = 4096;
     let peer = addr("10.0.0.2:4000");
-    for max_window_bytes in [65_464usize, 100_000, 1 << 20] {
+    for max_window_bytes in [1000usize, 65_464, 100_000, 1 << 20] {
         let mut cfg = ServerConfig::default();
         cfg.max_blksize = 65_464;
         cfg.max_windowsize = 65_535;

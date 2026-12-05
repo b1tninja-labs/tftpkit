@@ -15,6 +15,9 @@ pub struct ServerConfig {
     pub max_windowsize: u16,
     /// Upper bound on `windowsize * blksize`; the window is reduced to fit. This bounds the
     /// memory one session can make the server allocate per read.
+    ///
+    /// A negotiated `blksize` is also capped to this (never below 8). A transfer with no
+    /// `blksize` option uses 512-octet blocks, so a value below 512 does not bound that case.
     pub max_window_bytes: usize,
     /// Retransmissions of one window before the transfer is abandoned (RFC 7440 section 6
     /// says implementations SHOULD set a maximum).
