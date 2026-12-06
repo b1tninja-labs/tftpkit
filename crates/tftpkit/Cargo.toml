@@ -10,7 +10,6 @@ readme = "README.md"
 keywords = ["tftp", "sans-io", "network-boot", "pxe", "protocol"]
 categories = ["network-programming", "parser-implementations"]
 include = ["src/**", "README.md", "LICENSE", "CHANGELOG.md", "Cargo.toml"]
-publish = false # removed only at publish time, by the publisher
 
 [features]
 default = []
