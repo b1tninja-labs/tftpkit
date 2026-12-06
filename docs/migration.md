@@ -171,3 +171,7 @@ and the `#[cfg(feature = "dirfs")]` attributes).
 - IPv4-mapped IPv6 broadcast, multicast and unspecified sources are refused like their IPv4 forms (a dual-stack `pxeserve` socket reports IPv4 peers that way).
 - A client that has acknowledged the final block ends `Completed` on a damaged datagram, and after `max_retries` re-ACKs of retransmitted final blocks; the re-ACKs set no timer.
 - `DirFiles::with_max_name_len(n)` exists; pass `ServerConfig::max_name_len`.
+
+### Step 4 status, 2026-12-06
+
+Done by the pxekit session in pxekit commit `de1ce40` (`Switch pxekit onto the sibling crates tftpkit and dhcpkit`): `crates/pxekit-tftp` deleted, `pxeserve` and `pxekit-fixtures` depend on tftpkit by path, the three `Malformed` sites pass `was_error`. Checked here by running `cargo test -p pxeserve -p pxekit-fixtures` in pxekit at `b2a2321` against tftpkit `3edd1c5`: 228 passed. Open: pxekit's `tftp.modes` row still describes netascii conversion (decision D1 here: refuse); pxekit's path dependency on a sibling repository breaks CI that checks out only pxekit, as its own commit notes.
