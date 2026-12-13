@@ -26,3 +26,9 @@ u16), `client.rs:251`, `331`, `343`, `config.rs:47` (the range check already rej
 `options.rs:24`, `sandbox.rs:179` (on Windows a symlink is a reparse point), `server.rs:210`, `419`, `423`, `464`, `481`.
 
 Not covered: `provider.rs`, `lib.rs`, code under `#[cfg(test)]`, `Display` strings and documentation.
+
+## Second pass, 2026-12-13: code changed after the first sweep
+
+70 more mutants on the review fixes and the Rust 1.85 rewrite: 51 killed by the existing tests, 19 survived, none equivalent, and each of the 19 is now killed by `mut_post_review.rs`. That includes the one gap left above (`fs.rs`, `SandboxError::Io`): it needs no fault injection, a 256-character name with a raised length limit reaches it on Windows and Linux.
+
+Noticed, not changed: a request for `file/x`, where `file` is a regular file, is answered "file not found" on Windows and "i/o error" on Linux.
