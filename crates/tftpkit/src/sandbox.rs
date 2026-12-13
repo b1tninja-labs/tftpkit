@@ -160,6 +160,16 @@ fn is_reparse(_md: &std::fs::Metadata) -> bool {
     false
 }
 
+/// What a failed path lookup means. A name below a regular file does not exist: Windows says
+/// not-found for it, Unix says not-a-directory.
+#[cfg(feature = "dirfs")]
+fn lookup_error(e: &std::io::Error) -> SandboxError {
+    match e.kind() {
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory => SandboxError::NotFound,
+        _ => SandboxError::Io,
+    }
+}
+
 #[cfg(feature = "dirfs")]
 /// Resolve validated `components` under the already canonical `root`.
 ///
@@ -181,22 +191,30 @@ pub fn resolve_under(
                     return Err(SandboxError::Escape);
                 }
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(SandboxError::NotFound);
-            }
-            Err(_) => return Err(SandboxError::Io),
+            Err(e) => return Err(lookup_error(&e)),
         }
     }
-    let canon = std::fs::canonicalize(&cur).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            SandboxError::NotFound
-        } else {
-            SandboxError::Io
-        }
-    })?;
+    let canon = std::fs::canonicalize(&cur).map_err(|e| lookup_error(&e))?;
     if canon.starts_with(root) && canon != root {
         Ok(canon)
     } else {
         Err(SandboxError::Escape)
+    }
+}
+
+#[cfg(all(test, feature = "dirfs"))]
+mod tests {
+    use std::io::{Error, ErrorKind};
+
+    use super::{SandboxError, lookup_error};
+
+    #[test]
+    fn lookup_errors_map_to_not_found_or_io() {
+        for kind in [ErrorKind::NotFound, ErrorKind::NotADirectory] {
+            assert_eq!(lookup_error(&Error::from(kind)), SandboxError::NotFound);
+        }
+        for kind in [ErrorKind::PermissionDenied, ErrorKind::Other] {
+            assert_eq!(lookup_error(&Error::from(kind)), SandboxError::Io);
+        }
     }
 }

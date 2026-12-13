@@ -47,6 +47,8 @@ fn dir_files_serves_inside_root_and_refuses_the_rest() {
     assert_eq!(read_all(&p, "boot/a.bin").unwrap(), b"hello");
     assert!(matches!(p.open("boot/missing"), Err(FileError::NotFound)));
     assert!(matches!(p.open("nodir/x"), Err(FileError::NotFound)));
+    // below a regular file: Unix says not-a-directory, which must read as not found too
+    assert!(matches!(p.open("boot/a.bin/x"), Err(FileError::NotFound)));
     assert!(
         matches!(p.open("boot"), Err(FileError::AccessDenied)),
         "directories are not files"
