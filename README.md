@@ -18,6 +18,12 @@ ClientSession::start(cfg, server_addr) -> (session, actions)
 The caller owns the UDP sockets (port 69, a fresh random port per request), the timers and the clock. `FileProvider` is
 the file boundary; `MemoryFiles` implements it; `DirFiles` (feature `dirfs`, off by default) serves a directory.
 
+## Not built
+
+No sockets, async or threads; no write transfers (WRQ is refused); no multicast (RFC 2090, Experimental);
+no netascii or mail conversion (both refused); no `tftp:` URI parsing; no TLS, authentication or access control inside the
+protocol; no file-system policy beyond the sandbox; no vendor quirk shims; no CLI.
+
 ## Use
 
 A path dependency while the project has no remote (`ROADMAP.md` D4):
