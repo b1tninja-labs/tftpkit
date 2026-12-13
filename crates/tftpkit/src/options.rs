@@ -63,11 +63,9 @@ pub fn negotiate_read(cfg: &ServerConfig, req: &Options, file_size: u64) -> Nego
                 win = Some(u16::try_from(v.min(u64::from(cap))).unwrap_or(cap));
             }
             "timeout" if tmo.is_none() && (1..=u64::from(MAX_TIMEOUT_SECS)).contains(&v) => {
-                if let Ok(t) = u8::try_from(v)
-                    && (cfg.min_timeout_secs..=cfg.max_timeout_secs).contains(&t)
-                {
-                    tmo = Some(t);
-                }
+                tmo = u8::try_from(v)
+                    .ok()
+                    .filter(|t| (cfg.min_timeout_secs..=cfg.max_timeout_secs).contains(t));
             }
             _ => {}
         }

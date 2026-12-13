@@ -255,10 +255,10 @@ pub fn run(sc: &Scenario) -> SimResult {
         let next_d = queue.keys().next().map(|k| k.0);
         let mut best: Option<(u64, u8)> = None;
         for (t, kind) in [(next_d, 0u8), (server_deadline, 1), (client_deadline, 2)] {
-            if let Some(t) = t
-                && best.is_none_or(|(bt, _)| t < bt)
-            {
-                best = Some((t, kind));
+            if let Some(t) = t {
+                if best.is_none_or(|(bt, _)| t < bt) {
+                    best = Some((t, kind));
+                }
             }
         }
         let Some((t, kind)) = best else { break };
